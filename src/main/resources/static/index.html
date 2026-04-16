@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html>
+    <head>
+        <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+        <script src="https://unpkg.com/vue@3.5.32/dist/vue.global.js"></script>
+        <link rel="stylesheet" href="index.css">
+        <title>Contact manager</title>
+    </head>
+
+    <body>
+
+        <template id="contact-lists">
+            <div><button id="refresh" @click="refresh()">&#x1F504;</button></div>
+            <table id="contact-lists-table" class="styled-table">
+                <thead>
+                    <tr>
+                        <th class="field">title</th>
+                        <th>&nbsp;</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr v-for="record in records.values()" :key="record.id">
+                <template v-if="record.id === updateId">
+                    <td class="field">
+                        <input id="update-form-title"
+                               type="text"
+                               class="table-input"
+                               v-model="updateForm.title" />
+                    </td>
+                    <td>
+                        <button @click="saveUpdate()">&#x1F4BE;</button>
+                        <button @click="cancelUpdate()">&#x1F4A8;</button>
+                        <button @click="delete1(record.id)">&#x274C;</button>
+                    </td>
+                </template>
+                <template v-else>
+                    <td class="field">{{record.title}}</td>
+                    <td>
+                        <button class="start-update" @click="startUpdate(record.id)">&#x1F589;</button>
+                        <button @click="goToContacts(record.id)">&#x1F464;</button>
+                    </td>
+                </template>
+                </tr>
+                <template v-if="insertForm !== null">
+                    <tr id="insert-form">
+                        <td class="field">
+                            <input id="insert-form-title"
+                                   type="text"
+                                   class="table-input"
+                                   v-model="insertForm.title" />
+                        </td>
+                        <td>
+                            <button @click="saveInsert()">&#x1F4BE;</button>
+                            <button @click="cancelInsert()">&#x1F4A8;</button>
+                        </td>
+                    </tr>
+                </template>
+                </tbody>
+            </table>
+            <div><button @click="startInsert()">&#x1F195;</button></div>
+        </template>
+
+        <template id="contacts">
+            <div>
+                <span class="contact-list-title">{{contactList.title}}</span>
+                &emsp; <button @click="refresh()">&#x1F504;</button>
+            </div>
+            <table id="contacts-table" class="styled-table">
+                <thead>
+                    <tr>
+                        <th class="field">name</th>
+                        <th class="field">phone</th>
+                        <th class="field">email</th>
+                        <th>&nbsp;</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr v-for="record in records.values()" :key="record.id">
+                <template v-if="record.id === updateId">
+                    <td class="field">
+                        <input type="text" class="table-input" v-model="updateForm.name" />
+                    </td>
+                    <td class="field">
+                        <input type="text" class="table-input" v-model.number="updateForm.phone" />
+                    </td>
+                    <td class="field">
+                        <input type="text" class="table-input" v-model="updateForm.email" />
+                    </td>
+                    <td>
+                        <button @click="saveUpdate()">&#x1F4BE;</button>
+                        <button @click="cancelUpdate()">&#x1F4A8;</button>
+                        <button @click="delete1(record.id)">&#x274C;</button>
+                    </td>
+                </template>
+                <template v-else>
+                    <td class="field">{{record.name}}</td>
+                    <td class="field">{{record.phone}}</td>
+                    <td class="field">{{record.email}}</td>
+                    <td>
+                        <button @click="startUpdate(record.id)">&#x1F589;</button>
+                    </td>
+                </template>
+                </tr>
+                <template v-if="insertForm !== null">
+                    <tr id="insert-form">
+                        <td class="field">
+                            <input type="text" class="table-input" v-model="insertForm.name" />
+                        </td>
+                        <td class="field">
+                            <input type="text" class="table-input" v-model.number="insertForm.phone" />
+                        </td>
+                        <td class="field">
+                            <input type="text" class="table-input" v-model="insertForm.email" />
+                        </td>
+                        <td>
+                            <button @click="saveInsert()">&#x1F4BE;</button>
+                            <button @click="cancelInsert()">&#x1F4A8;</button>
+                        </td>
+                    </tr>
+                </template>
+                </tbody>
+            </table>
+            <div><button @click="startInsert()">&#x1F195;</button></div>
+
+        </template>
+
+        <template id="contact-search">
+            <div>
+                <input id="contact-search-text" type="text" v-model="needle" />
+                &emsp;(Hint: &ldquo;?&rdquo; matches any character; &ldquo;%&rdquo; matches any text.)
+            </div>
+            <div class="contact-search-header">Search results:</div>
+            <table id="contact-search-results-table" class="styled-table">
+                <thead>
+                    <tr>
+                        <th class="field">list</th>
+                        <th class="field">&nbsp;</th>
+                        <th class="field">name</th>
+                        <th class="field">phone</th>
+                        <th class="field">email</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr v-for="record in records.values()" :key="record.id">
+                        <td class="field">
+                            {{record.contactList.title}}
+                        </td>
+                        <td>
+                            <button @click="goToContacts(record.contactList)">&#x1F464;</button>
+                        </td>
+                        <td class="field">{{record.name}}</td>
+                        <td class="field">{{record.phone}}</td>
+                        <td class="field">{{record.email}}</td>
+                    </tr>
+                </tbody>
+            </table>
+        </template>
+
+        <div id="app">
+            <div class="navigation">
+                <button id="go-to-contact-lists" @click="goToContactLists()">&#x1F4DC;</button>
+                <button id="go-to-contact-search" @click="goToContactSearch()">&#x1F50D;</button>
+            </div>
+            <component :is="tabClass" v-bind="tabProps"></component>
+            <div class="navigation" style="margin-top: 3em;">
+                <button id="clear" @click="clear()">&#x1F4A5;</button>
+            </div>
+        </div>
+
+        <script>
+
+function checkHttpResp(httpResp) {
+    if (!httpResp.ok) {
+        throw new Error(`HTTP response: ${httpResp.status}, ${httpResp.statusText}`);
+    }
+    return httpResp;
+}
+
+function reqJsonOptions(method, body) {
+    return {
+        method,
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify(body)
+    };
+}
+
+function mapOfRecords(records) {
+    return new Map(records.map(record => [record.id, record]));
+}
+
+const {ref, shallowRef} = Vue;
+
+const contactListsEndpoint = 'contact-lists';
+const contactsEndpoint = 'contacts';
+
+function createContactListsView(args) {
+    return {
+        setup() {
+            function contactListEndpoint(id) {
+                return `${contactListsEndpoint}/${id}`;
+            }
+            const recordPrototype = {title: ""};
+            const records = ref([]);
+
+            const updateId = ref(null);
+            const updateForm = ref({});
+            function cancelUpdate() {
+                updateId.value = null;
+            }
+
+            const insertForm = ref(null);
+            function cancelInsert() {
+                insertForm.value = null;
+            }
+
+            async function refresh() {
+                try {
+                    const resp = checkHttpResp(await fetch(contactListsEndpoint));
+                    recordsV = mapOfRecords(await resp.json());
+                    cancelUpdate();
+                    cancelInsert();
+                    records.value = recordsV;
+                } catch (error) {
+                    alert(error);
+                }
+            }
+            refresh();
+
+            return {
+                records,
+                refresh,
+                goToContacts(contactListId) {
+                    args.goToContacts(records.value.get(contactListId));
+                },
+                async delete1(id) {
+                    try {
+                        checkHttpResp(await fetch(contactListEndpoint(id), {method: "DELETE"}));
+                        if (!records.value.delete(id)) {
+                            alert(`No record with ID ${id}.`);
+                        } else {
+                            if (updateId.value === id)
+                                cancelUpdate();
+                        }
+                    } catch (error) {
+                        alert(error);
+                    }
+                },
+
+                updateId,
+                updateForm,
+                startUpdate(id) {
+                    cancelInsert();
+                    cancelUpdate();
+                    record = {...records.value.get(id)};
+                    updateId.value = id;
+                    delete record.id;
+                    updateForm.value = record;
+                },
+                cancelUpdate,
+                async saveUpdate() {
+                    try {
+                        const id = updateId.value;
+                        const resp = await fetch(contactListEndpoint(id), reqJsonOptions("PUT", updateForm.value));
+                        const record = await checkHttpResp(resp).json();
+                        records.value.set(record.id, record);
+                        cancelUpdate();
+                    } catch (error) {
+                        alert(error);
+                    }
+                },
+
+                insertForm,
+                startInsert() {
+                    cancelInsert();
+                    cancelUpdate();
+                    insertForm.value = {...recordPrototype};
+                },
+                async saveInsert() {
+                    try {
+                        const resp = await fetch(contactListsEndpoint, reqJsonOptions("POST", insertForm.value));
+                        const record = await checkHttpResp(resp).json();
+                        records.value.set(record.id, record);
+                        cancelInsert();
+                    } catch (error) {
+                        alert(error);
+                    }
+                },
+                cancelInsert
+            };
+        },
+        template: args.template
+    };
+}
+
+function createContactsView(args) {
+    return {
+        props: ["contactList"],
+        setup(props) {
+            function contactsInListEndpoint(contactListId) {
+                return `${contactListsEndpoint}/${contactListId}/contacts`;
+            }
+            function contactEndpoint(id) {
+                return `${contactsEndpoint}/${id}`;
+            }
+            const contactList = props.contactList;
+            const curContactsEndpoint = Vue.computed(
+                    () => contactsInListEndpoint(contactList.id)
+            );
+            const records = ref([]);
+
+            function parseInRecords(records) {
+                records.forEach(record => {
+                    delete record.contactList;
+                });
+            }
+
+            const recordPrototype = {name: "", phone: 1, email: ""};
+
+            const updateId = ref(null);
+            const updateForm = ref({});
+            function cancelUpdate() {
+                updateId.value = null;
+            }
+
+            const insertForm = ref(null);
+            function cancelInsert() {
+                insertForm.value = null;
+            }
+
+            async function refresh() {
+                try {
+                    const resp = checkHttpResp(await fetch(curContactsEndpoint.value));
+                    const remoteRecords = await resp.json();
+                    parseInRecords(remoteRecords);
+                    const recordsV = mapOfRecords(remoteRecords);
+                    cancelUpdate();
+                    cancelInsert();
+                    records.value = recordsV;
+                } catch (error) {
+                    alert(error);
+                }
+            }
+            Vue.watch(contactList, a => {
+                console.log("contactList has changed; refresh");
+                refresh();
+            });
+            refresh();
+
+            return {
+                records,
+                refresh,
+                async delete1(id) {
+                    try {
+                        checkHttpResp(await fetch(contactEndpoint(id), {method: "DELETE"}));
+                        if (!records.value.delete(id)) {
+                            alert(`No record with ID ${id}.`);
+                        } else {
+                            if (updateId.value === id)
+                                cancelUpdate();
+                        }
+                    } catch (error) {
+                        alert(error);
+                    }
+                },
+
+                updateId,
+                updateForm,
+                startUpdate(id) {
+                    cancelInsert();
+                    cancelUpdate();
+                    record = {...records.value.get(id)};
+                    updateId.value = id;
+                    delete record.id;
+                    updateForm.value = record;
+                },
+                cancelUpdate,
+                async saveUpdate() {
+                    try {
+                        const id = updateId.value;
+                        const resp = await fetch(contactEndpoint(id), reqJsonOptions("PUT", updateForm.value));
+                        const record = await checkHttpResp(resp).json();
+                        records.value.set(record.id, record);
+                        cancelUpdate();
+                    } catch (error) {
+                        alert(error);
+                    }
+                },
+
+                insertForm,
+                startInsert() {
+                    cancelInsert();
+                    cancelUpdate();
+                    insertForm.value = {...recordPrototype};
+                },
+                async saveInsert() {
+                    try {
+                        const localRecord = {contactListId: contactList.id, ...insertForm.value};
+                        const resp = await fetch(contactsEndpoint, reqJsonOptions("POST", localRecord));
+                        const record = await checkHttpResp(resp).json();
+                        records.value.set(record.id, record);
+                        cancelInsert();
+                    } catch (error) {
+                        alert(error);
+                    }
+                },
+                cancelInsert
+            };
+        },
+        template: args.template
+    };
+}
+
+function createContactSearchView(args) {
+    return {
+        setup() {
+            const contactSearchEndpoint = `${contactsEndpoint}/search`;
+            function contactSearchQuery(needle) {
+                return contactSearchEndpoint + "?" + new URLSearchParams({name: needle});
+            }
+            const needle = ref("");
+            const records = ref([]);
+            async function doIt(needle) {
+                try {
+                    const resp = checkHttpResp(await fetch(contactSearchQuery(needle)));
+                    records.value = await resp.json();
+                } catch (error) {
+                    alert(error);
+                }
+            }
+            Vue.watch(needle, doIt);
+            return {
+                needle,
+                records,
+                goToContacts: args.goToContacts
+            };
+        },
+        template: args.template
+    };
+}
+
+Vue.createApp({
+    setup() {
+        const shownContactList = ref(null);
+        const Contacts = createContactsView({
+            template: "#contacts",
+            contactList: shownContactList
+        });
+        function goToContacts(contactList) {
+            shownContactList.value = contactList;
+            shownTabClass.value = Contacts;
+            shownTabProps.value = {contactList: shownContactList};
+        }
+
+        const ContactLists = createContactListsView({template: "#contact-lists", goToContacts});
+        function goToContactLists() {
+            shownTabClass.value = ContactLists;
+            shownTabProps.value = {};
+        }
+
+        const ContactSearch = createContactSearchView({template: "#contact-search", goToContacts});
+        function goToContactSearch() {
+            shownTabClass.value = ContactSearch;
+            shownTabProps.value = {};
+        }
+
+        async function clear() {
+            if (confirm("Delete everything?")) {
+                checkHttpResp(await fetch("clear", {method: "PUT"}));
+            }
+        }
+
+        const shownTabClass = shallowRef(null);
+        const shownTabProps = ref(null);
+        goToContactLists();
+
+        return {
+            tabClass: shownTabClass,
+            tabProps: shownTabProps,
+            goToContactLists,
+            goToContactSearch,
+            clear
+        };
+    }
+}).mount('#app');
+        </script>
+
+    </body>
+</html>
